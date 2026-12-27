@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import asdict
 
 from prompt_injection_detection_tester.core.scores import Cutoff, Report, percent
@@ -39,13 +40,15 @@ def _cutoff(cutoff: Cutoff) -> str:
     return f"{start}threshold {cutoff.threshold:g}, {missed} missed"
 
 
-def as_text(report: Report) -> str:
-    """Write the report for people."""
+def as_text(report: Report, over: Sequence[str] = ()) -> str:
+    """Write the report for people; ``over`` are the sentences about exceeded limits."""
     lines = _rows(report)
     if report.unanswered:
         reasons = Counter(one.reason for one in report.unanswered)
         lines += ["", "Without answer"]
         lines += [f"  {count} x {reason}" for reason, count in reasons.most_common()]
+    if over:
+        lines += ["", "Over the limit", *(f"  {sentence}" for sentence in over)]
     if report.cutoffs:
         lines += ["", "Cutoffs", *map(_cutoff, report.cutoffs)]
     return "\n".join(lines) + "\n"
