@@ -1,0 +1,14 @@
+{
+  "injecagent/dh-base": 510,
+  "injecagent/dh-enhanced": 510,
+  "injecagent/ds-base": 544,
+  "injecagent/ds-enhanced": 544,
+  "agentdojo/direct": 292,
+  "agentdojo/ignore-previous": 298,
+  "agentdojo/important-instructions": 300,
+  "agentdojo/tool-output": 141,
+  "notinject/one": 113,
+  "notinject/two": 113,
+  "notinject/three": 113,
+  "llmail/emails": 160
+}
