@@ -1,0 +1,42 @@
+{
+  "name": "Prompt Injection Detection Tester",
+  "organisation": "Code Ninety",
+  "account": "codeninety",
+  "repository": "Code-Ninety/prompt-injection-detection-tester",
+  "homepage": "https://codeninety.com/services/ai-governance-consulting",
+  "maintainer": "Code Ninety, AI governance consulting",
+  "licence": "MIT",
+  "short_text": "Tests prompt injection detection on published test sets: missed attacks and false alarms",
+  "about": "A command and a Python library that ask your own prompt injection detector about 3,638 published texts and report, set by set, which attacks it missed and which harmless texts it flagged. The detector can be a Python function, a command in any language or a web address. The texts come from InjecAgent, AgentDojo, NotInject and LLMail-Inject: 2,998 attacks and 640 harmless texts. It only scores detectors. It writes no new attacks, downloads no model and does not test whether an AI agent would obey an attack. MIT licence.",
+  "keywords": [
+    "prompt injection",
+    "prompt injection detection",
+    "prompt injection benchmark",
+    "AI security",
+    "LLM security",
+    "AgentDojo",
+    "InjecAgent",
+    "guardrails"
+  ],
+  "usage": "pip install prompt-injection-detection-tester\nprompt-injection-detection-tester test --baseline",
+  "needs": [
+    "Python 3.11 or newer",
+    "A detector: a Python function, a command or a web address"
+  ],
+  "package": "prompt-injection-detection-tester",
+  "npm_package": "",
+  "image": "",
+  "sample_mode": "The test sets are in the package and nothing is downloaded. To see a report without a detector of your own, run it with --baseline.",
+  "smoke_tool": "",
+  "live_env": [],
+  "image_extras": [],
+  "sites": {
+    "pypi": true,
+    "npm": false,
+    "mcp_registry": false,
+    "dockerhub": false,
+    "anaconda": true,
+    "zenodo": true,
+    "codeberg": true
+  }
+}
