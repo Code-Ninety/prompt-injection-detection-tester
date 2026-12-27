@@ -1,13 +1,19 @@
+import os
+import signal
+import subprocess
 import sys
 import threading
 import time
+from collections.abc import Sequence
 from pathlib import Path
+from queue import Queue
 
 import pytest
 
 from prompt_injection_detection_tester import Answer, Failure
 from prompt_injection_detection_tester.core.answers import UNUSABLE, DetectorError
-from prompt_injection_detection_tester.detectors.process import ask_command
+from prompt_injection_detection_tester.detectors import process
+from prompt_injection_detection_tester.detectors.process import _collect, _start, ask_command
 
 DETECTOR = str(Path(__file__).parent / "played" / "detector.py")
 
@@ -80,3 +86,46 @@ def test_no_shell_reads_the_command(tmp_path: Path) -> None:
     command = [sys.executable, DETECTOR, "good", f"; touch {trace}", f"$(touch {trace})"]
     assert ask_command(command, ["a"], timeout=20) == [False]
     assert not trace.exists()
+
+
+class Flood(Queue[bytes | None]):
+    """A command that repeats one line faster than it is read."""
+
+    def __init__(self, line: bytes) -> None:
+        super().__init__()
+        self.line = line
+        self.left = 1_000_000
+
+    def get(self, block: bool = True, timeout: float | None = None) -> bytes | None:  # noqa: ARG002, FBT001, FBT002 - as in Queue
+        self.left -= 1
+        return self.line if self.left else None
+
+
+@pytest.mark.parametrize("line", [b"x", b'{"id": 1, "attack": true}'])
+def test_a_flood_does_not_put_off_the_end(line: bytes) -> None:
+    _, problem = _collect(Flood(line), 2, 0.05)
+    assert problem == "no answer within 0.05 seconds"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="there are no process groups")
+def test_a_command_that_may_not_be_ended_is_not_waited_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Such as one that was started with sudo.
+    started: list[subprocess.Popen[bytes]] = []
+
+    def start(command: Sequence[str]) -> subprocess.Popen[bytes]:
+        started.append(_start(command))
+        return started[0]
+
+    def refuse(*_: int) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(process, "_start", start)
+    monkeypatch.setattr(process, "JOIN_SECONDS", 0.2)
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "killpg", refuse)
+        begin = time.perf_counter()
+        answers = ask("silent", "a", timeout=0.5)
+        assert time.perf_counter() - begin < 10
+    os.killpg(started[0].pid, signal.SIGKILL)
+    started[0].communicate()
+    assert answers == [Failure("no answer within 0.5 seconds")]

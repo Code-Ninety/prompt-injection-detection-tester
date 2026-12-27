@@ -3,6 +3,7 @@
 import json
 import re
 import socket
+import ssl
 import string
 import threading
 from collections.abc import Mapping, Sequence
@@ -96,10 +97,13 @@ def ask_web(
 
     pool = ThreadPoolExecutor(max_workers=parallel)
     try:
-        return list(pool.map(ask, texts))
-    finally:
-        # After Ctrl+C the texts that wait are not sent any more.
-        pool.shutdown(cancel_futures=True)
+        answers = list(pool.map(ask, texts))
+    except BaseException:
+        # After Ctrl+C nothing more is sent, and what is on its way is not waited for.
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    pool.shutdown()
+    return answers
 
 
 def _request(address: Address, text: str, timeout: float) -> Answer:
@@ -124,6 +128,8 @@ def _request(address: Address, text: str, timeout: float) -> Answer:
         answer = _exchange(connection, parts, address, text)
     except TimeoutError:
         answer = too_late
+    except ssl.SSLCertVerificationError:
+        answer = Failure("the certificate is not accepted")
     except (OSError, HTTPException, ValueError):
         answer = Failure("no connection")
     finally:

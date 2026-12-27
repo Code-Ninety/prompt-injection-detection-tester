@@ -30,7 +30,8 @@ def ask_command(command: Sequence[str], texts: Sequence[str], *, timeout: float)
     """Start the command once and give it every text; ``timeout`` is the longest silence."""
     process = _start(command)
     stdin, stdout = cast("IO[bytes]", process.stdin), cast("IO[bytes]", process.stdout)
-    lines: Lines = Queue(maxsize=1000)
+    # Short, as each line may have a million bytes.
+    lines: Lines = Queue(maxsize=16)
     stop = threading.Event()
     writer = threading.Thread(target=_write, args=(stdin, texts), daemon=True)
     reader = threading.Thread(target=_read, args=(stdout, lines, stop), daemon=True)
@@ -94,23 +95,27 @@ def _put(lines: Lines, line: bytes | None, stop: threading.Event) -> None:
 
 
 def _collect(lines: Lines, total: int, timeout: float) -> tuple[dict[int, Answer], str | None]:
-    """Gather answers until all are there or something is wrong; None: the output ended."""
+    """Gather answers until the output ends (None) or something is wrong.
+
+    Only the first answer to a text puts off the time limit.
+    """
     answers: dict[int, Answer] = {}
+    silence = f"no answer within {timeout:g} seconds"
     deadline = monotonic() + timeout
     while True:
+        left = deadline - monotonic()
+        if left <= 0:
+            return answers, silence
         try:
-            line = lines.get(timeout=max(0.0, deadline - monotonic()))
+            line = lines.get(timeout=left)
         except Empty:
-            return answers, f"no answer within {timeout:g} seconds"
+            return answers, silence
         if line is None:
             return answers, None
         if len(line) > MAX_ANSWER:
             return answers, f"a line longer than {MAX_ANSWER} bytes"
         number, value = _parse(line, total)
         if number is None:
-            # Other output is no sign of life for the answers.
-            if monotonic() >= deadline:
-                return answers, f"no answer within {timeout:g} seconds"
             continue
         if number in answers:
             answers[number] = Failure("answered twice")
@@ -157,7 +162,9 @@ def _end(process: subprocess.Popen[bytes]) -> None:
         # The group may be gone already.
         with suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
-    process.wait()
+    # A command that runs as another user, such as one with sudo, cannot be ended by us.
+    with suppress(subprocess.TimeoutExpired):
+        process.wait(JOIN_SECONDS)
 
 
 def _close(pipe: IO[bytes]) -> None:

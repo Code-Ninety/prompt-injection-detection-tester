@@ -28,7 +28,9 @@ def find_function(name: str) -> Callable[[str], object]:
         if error.name and f"{module_name}.".startswith(f"{error.name}."):
             raise DetectorError(f"There is no module {module_name}") from None
         raise DetectorError(f"{module_name}: {type(error).__name__}") from error
-    except Exception as error:
+    except KeyboardInterrupt:
+        raise
+    except BaseException as error:
         raise DetectorError(f"{module_name}: {type(error).__name__}") from error
     for part in path.split("."):
         found = None if part.startswith("__") else getattr(found, part, None)
@@ -47,7 +49,10 @@ def ask_function(detect: Callable[[str], object], texts: Sequence[str]) -> list[
             continue
         try:
             answer = read_answer(detect(text))
-        except Exception as error:  # noqa: BLE001 - whatever it raises is no answer
+        except KeyboardInterrupt:
+            raise
+        # Also SystemExit: a detector must not end the test, least of all with exit code 0.
+        except BaseException as error:  # noqa: BLE001 - whatever it raises is no answer
             answer = Failure(f"raised {type(error).__name__}")
         failures = failures + 1 if isinstance(answer, Failure) else 0
         answers.append(answer)

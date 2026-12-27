@@ -1,7 +1,9 @@
 import json
+import ssl
 import threading
 import time
 from collections.abc import Callable, Iterator
+from http.client import HTTPSConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -205,3 +207,12 @@ def test_refuses_a_header(headers: dict[str, str], problem: str) -> None:
     with pytest.raises(DetectorError) as error:
         Address("https://example.com/", headers=headers)
     assert str(error.value) == problem
+
+
+def test_names_a_certificate_that_is_not_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    def connect(_: HTTPSConnection) -> None:
+        raise ssl.SSLCertVerificationError("self-signed")
+
+    monkeypatch.setattr(HTTPSConnection, "connect", connect)
+    reason = "the certificate is not accepted"
+    assert ask(Address("https://localhost:1/"), "a") == [Failure(reason)]

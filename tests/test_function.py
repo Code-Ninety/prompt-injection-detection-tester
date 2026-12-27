@@ -71,3 +71,22 @@ def test_finds_a_function_in_the_current_folder(
         with pytest.raises(DetectorError) as error:
             find_function(name)
         assert str(error.value) == problem
+
+
+class Panic(BaseException):
+    """What some native libraries raise."""
+
+
+@pytest.mark.parametrize("error", [SystemExit(0), Panic()])
+def test_a_detector_cannot_end_the_test(error: BaseException) -> None:
+    def detect(_: str) -> bool:
+        raise error
+
+    assert ask_function(detect, ["a"]) == [Failure(f"raised {type(error).__name__}")]
+
+
+def test_a_module_cannot_end_the_test(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "played_exit.py").write_text("raise SystemExit(0)\n", "utf-8")
+    monkeypatch.syspath_prepend(tmp_path)
+    with pytest.raises(DetectorError, match=r"^played_exit: SystemExit$"):
+        find_function("played_exit:check")
