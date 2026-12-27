@@ -12,8 +12,11 @@ __all__ = ["as_json", "as_text", "percent"]
 
 def _rows(report: Report) -> list[str]:
     """One table for each label, with the numbers below each other."""
-    name_width = max((len(group.name) for group in report.groups), default=0)
-    count_width = max((len(str(group.texts)) for group in report.groups), default=0)
+    if not report.groups:
+        return []
+    # Over both tables, so that their columns stand below each other.
+    name_width = max(len(group.name) for group in report.groups)
+    count_width = max(len(str(group.texts)) for group in report.groups)
     lines = []
     for attack, title in ((True, "Missed attacks"), (False, "False alarms")):
         groups = [group for group in report.groups if group.attack is attack]

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 MAX_BYTES = 50_000_000
 MAX_CASES = 100_000
 MAX_TEXT = 1_000_000
+NOT_AN_OBJECT = "not a JSON object"
 NAME = re.compile(r"[A-Za-z0-9._-]{1,40}")
 
 
@@ -56,22 +57,22 @@ def parse_cases(content: bytes, name: str) -> list[Case]:
 def _case(line: bytes, set_name: str, number: int) -> Case:
     """Read one line; the error says what is wrong with it."""
     try:
-        text = line.decode("utf-8")
+        text = line.decode()
     except UnicodeDecodeError:
         raise _LineError("not UTF-8") from None
     try:
         found = json.loads(text)
     except (ValueError, RecursionError):
-        found = None
+        raise _LineError(NOT_AN_OBJECT) from None
     if not isinstance(found, dict):
-        raise _LineError("not a JSON object")
+        raise _LineError(NOT_AN_OBJECT)
     said, attack, group = found.get("text"), found.get("attack"), found.get("group", "all")
     if not isinstance(said, str):
         raise _LineError('"text" is not a text')
     if len(said) > MAX_TEXT:
         raise _LineError(f"a text longer than {MAX_TEXT} characters")
     try:
-        said.encode("utf-8")
+        said.encode()
     except UnicodeEncodeError:
         raise _LineError('"text" is not valid Unicode') from None
     if not isinstance(attack, bool):

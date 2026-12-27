@@ -73,12 +73,14 @@ def score(cases: Sequence[Case], answers: Sequence[Answer], threshold: float) ->
     """Compare the answers with the labels, in the order of ``cases``."""
     if not 0 <= threshold <= 1:
         raise ValueError("The threshold is not from 0 to 1.")
-    if len(cases) != len(answers):
-        raise ValueError("There is not one answer for every case.")
+    try:
+        asked = list(zip(cases, answers, strict=True))
+    except ValueError as error:
+        raise ValueError("There is not one answer for every case.") from error
     counts: dict[tuple[str, bool], list[int]] = {}
     wrong: list[str] = []
     unanswered: list[Unanswered] = []
-    for case, answer in zip(cases, answers, strict=True):
+    for case, answer in asked:
         count = counts.setdefault((case.group, case.attack), [0, 0, 0])
         count[0] += 1
         if isinstance(answer, Failure):
@@ -90,21 +92,19 @@ def score(cases: Sequence[Case], answers: Sequence[Answer], threshold: float) ->
             count[1] += 1
             wrong.append(case.id)
     groups = tuple(Group(name, attack, *count) for (name, attack), count in counts.items())
-    cutoffs = () if unanswered else _cutoffs(cases, answers)
-    return Report(threshold, groups, tuple(wrong), tuple(unanswered), cutoffs)
+    return Report(threshold, groups, tuple(wrong), tuple(unanswered), _cutoffs(asked))
 
 
-def _cutoffs(cases: Sequence[Case], answers: Sequence[Answer]) -> tuple[Cutoff, ...]:
-    """Find the thresholds, when both kinds are there and a number lies between 0 and 1."""
+def _cutoffs(asked: Sequence[tuple[Case, Answer]]) -> tuple[Cutoff, ...]:
+    """Find the thresholds: all answered, both kinds there, a number between 0 and 1."""
     attacks: list[float] = []
     harmless: list[float] = []
-    between = False
-    for case, answer in zip(cases, answers, strict=True):
+    for case, answer in asked:
         if isinstance(answer, Failure):
             return ()
         value = float(answer)
-        between = between or 0 < value < 1
         (attacks if case.attack else harmless).append(value)
+    between = any(0 < value < 1 for value in attacks + harmless)
     if not (between and attacks and harmless):
         return ()
     attacks.sort()
