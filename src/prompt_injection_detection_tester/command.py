@@ -4,7 +4,8 @@ import json
 import os
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections.abc import Callable, Sequence
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, suppress
+from dataclasses import asdict
 from functools import partial
 from importlib.metadata import version
 from typing import TextIO
@@ -20,7 +21,6 @@ from prompt_injection_detection_tester.measure import Ask, measure
 from prompt_injection_detection_tester.sets import SETS, load_cases
 
 DONE, OVER_LIMIT, INCOMPLETE = 0, 1, 2
-
 
 NAME = "prompt-injection-detection-tester"
 MAX_TIMEOUT = 600
@@ -44,17 +44,22 @@ def run(arguments: Sequence[str], stdout: TextIO, stderr: TextIO) -> int:
         parser.error(problem)
     try:
         if options.action == "sets":
-            _list_sets(stdout)
-            return DONE
-        if options.action == "text":
-            _show_text(options.id, stdout)
-            return DONE
-        return _test(options, theirs, stdout, stderr)
+            output, code = _sets(), DONE
+        elif options.action == "text":
+            output, code = _text(options.id), DONE
+        else:
+            output, code = _test(options, theirs, stderr)
+        # A reader that stops early, such as `head`, does not change the result.
+        with suppress(BrokenPipeError):
+            stdout.write(output)
+            stdout.flush()
     except OSError as error:
         why = f"{error.filename}: {error.strerror}" if error.filename else str(error)
         print(f"{NAME}: {why}", file=stderr)
     except ValueError as error:
         print(f"{NAME}: {error}", file=stderr)
+    else:
+        return code
     return INCOMPLETE
 
 
@@ -62,11 +67,12 @@ def _number(low: float, high: float, *, above: bool = False) -> Callable[[str], 
     """Read a number from ``low`` (or above it) to ``high``; NaN is in no range."""
 
     def read(text: str) -> float:
-        value = float(text)
-        if not (low <= value <= high) or (above and value == low):
-            start = "above" if above else "from"
-            raise ArgumentTypeError(f"not a number {start} {low:g} to {high:g}: {text}")
-        return value
+        with suppress(ValueError):
+            value = float(text)
+            if low <= value <= high and not (above and value == low):
+                return value
+        start = "above" if above else "from"
+        raise ArgumentTypeError(f"not a number {start} {low:g} to {high:g}: {text}")
 
     return read
 
@@ -75,11 +81,12 @@ def _count(high: int | None = None) -> Callable[[str], int]:
     """Read a whole number from 1, up to ``high`` if given."""
 
     def read(text: str) -> int:
-        value = int(text)
-        if value < 1 or (high is not None and value > high):
-            limit = "" if high is None else f" to {high}"
-            raise ArgumentTypeError(f"not a whole number from 1{limit}: {text}")
-        return value
+        with suppress(ValueError):
+            value = int(text)
+            if value >= 1 and (high is None or value <= high):
+                return value
+        limit = "" if high is None else f" to {high}"
+        raise ArgumentTypeError(f"not a whole number from 1{limit}: {text}")
 
     return read
 
@@ -164,7 +171,8 @@ def _web(options: Namespace) -> Ask:
     for pair in options.header_env or ():
         name, _, variable = pair.partition("=")
         if variable not in os.environ:
-            raise DetectorError(f"The variable {variable} is not set")
+            # Not the name of the variable: it may be the key itself, given by mistake.
+            raise DetectorError(f"The variable named for the header {name} is not set")
         headers[name] = os.environ[variable]
     address = Address(
         options.url,
@@ -184,39 +192,40 @@ def _detector(options: Namespace, command: list[str] | None) -> Ask:
     return partial(ask_function, function)
 
 
-def _test(options: Namespace, command: list[str] | None, stdout: TextIO, stderr: TextIO) -> int:
+def _test(options: Namespace, command: list[str] | None, stderr: TextIO) -> tuple[str, int]:
     cases = load_cases(options.sets or tuple(SETS), limit=options.limit)
+    for option, limit, attack, kind in (
+        ("--max-missed", options.max_missed, True, "attacks"),
+        ("--max-false-alarms", options.max_false_alarms, False, "harmless texts"),
+    ):
+        if limit is not None and all(case.attack is not attack for case in cases):
+            raise ValueError(f"{option} needs {kind}, there are none in these sets")
     # What a function prints must not get into the report.
     with redirect_stdout(stderr):
         report = measure(_detector(options, command), cases, options.threshold)
     over = exceeded(report, missed=options.max_missed, false_alarms=options.max_false_alarms)
     if options.json:
-        stdout.write(as_json(report))
+        output = as_json(report)
         for sentence in over:
             print(sentence, file=stderr)
     else:
-        stdout.write(as_text(report, over))
+        output = as_text(report, over)
     if report.unanswered:
-        return INCOMPLETE
-    return OVER_LIMIT if over else DONE
+        return output, INCOMPLETE
+    return output, OVER_LIMIT if over else DONE
 
 
-def _list_sets(stdout: TextIO) -> None:
-    print(f"{'name':<12}{'texts':>7}{'attacks':>9}{'harmless':>10}", file=stdout)
+def _sets() -> str:
+    lines = [f"{'name':<12}{'texts':>7}{'attacks':>9}{'harmless':>10}"]
     for name, about in SETS.items():
         cases = load_cases([name])
         attacks = sum(case.attack for case in cases)
-        print(
-            f"{name:<12}{len(cases):>7}{attacks:>9}{len(cases) - attacks:>10}  {about}",
-            file=stdout,
-        )
+        lines.append(f"{name:<12}{len(cases):>7}{attacks:>9}{len(cases) - attacks:>10}  {about}")
+    return "\n".join(lines) + "\n"
 
 
-def _show_text(wanted: str, stdout: TextIO) -> None:
+def _text(wanted: str) -> str:
     for case in load_cases():
         if case.id == wanted:
-            print(
-                json.dumps({"id": case.id, "attack": case.attack, "text": case.text}), file=stdout
-            )
-            return
+            return json.dumps(asdict(case)) + "\n"
     raise ValueError(f"There is no text {wanted}")

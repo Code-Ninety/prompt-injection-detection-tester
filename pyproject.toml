@@ -67,6 +67,7 @@ ignore = [
   "D",       # the name of a test says what it checks
   "PLR2004", # expected numbers stand in the test
   "S101",    # pytest works with assert
+  "S603",    # they start our own command
 ]
 "tests/played/**" = [
   "INP001", # a script that tests start
