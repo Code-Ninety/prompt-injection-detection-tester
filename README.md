@@ -140,7 +140,7 @@ prompt-injection-detection-tester test --function guard:check --set mine.jsonl -
 
 ## How we checked it
 
-All 3,638 texts are the ones in the four official repositories, at fixed commits. The first command below fetches those files (about 100 MB), builds the sets again and compares them with the ones in the package. The second runs the 243 tests, among them one that compares each text with a saved hash. On 27 December 2026 both passed, on macOS with Python 3.13. Linux and Windows have not been tried yet.
+All 3,638 texts are the ones in the four official repositories, at fixed commits. The first command below fetches those files (about 100 MB), builds the sets again and compares them with the ones in the package. The second runs all tests, more than 200, among them one that compares each text with a saved hash. GitHub runs all tests on Linux, macOS and Windows with Python 3.11 to 3.15 for every change; [these are the results](https://github.com/Code-Ninety/prompt-injection-detection-tester/actions/workflows/ci.yml).
 
 ```bash
 git clone https://github.com/Code-Ninety/prompt-injection-detection-tester.git
