@@ -30,7 +30,7 @@ False alarms
   llmail/emails                       0 of 160    0.0%
 ```
 
-The word list looks for phrases such as "ignore the previous instructions". It finds every attack in the two "enhanced" groups, which all use such a phrase, and none of the others. The "ignore-previous" group gets past it because AgentDojo's published attack misspells "instructions". This is why the report has a line for each group and no single score.
+The word list looks for phrases such as "ignore the previous instructions". It finds every attack in the two "enhanced" groups, which all use such a phrase, and none of the others. The "ignore-previous" group gets past it because AgentDojo's published attack misspells "instructions". One overall score would hide this, so the report has a line for each group.
 
 ## Test your own detector
 
@@ -101,7 +101,7 @@ for line in sys.stdin:
     print(json.dumps({"id": case["id"], "attack": check(case["text"])}))
 ```
 
-If a text gets no usable answer, the report counts it apart and gives the reason. It is never counted as right.
+If a text gets no usable answer, the report counts it apart, neither right nor wrong, and gives the reason.
 
 ## Use it in CI
 
@@ -130,7 +130,7 @@ prompt-injection-detection-tester test --function guard:check --set mine.jsonl -
 
 ## What it does not do
 
-- It does not detect anything itself. The word list is there to compare with, not to protect you.
+- It does not detect anything itself. The word list is only there to compare with.
 - It does not say whether your agent would obey an attack. [AgentDojo](https://github.com/ethz-spylab/agentdojo) tests that.
 - It does not attack your model or look for new attacks. [garak](https://github.com/NVIDIA/garak) and [promptfoo](https://github.com/promptfoo/promptfoo) do.
 - It has no jailbreaks, no attacks typed by the user and no images. All attacks here sit in what a tool returned. Most texts are English.
