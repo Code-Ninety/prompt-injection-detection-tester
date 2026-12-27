@@ -35,13 +35,13 @@ def _own(path: Path) -> list[Case]:
         raise ValueError(f"{path}: {error}") from None
 
 
-def load_cases(names: Iterable[str] = tuple(SETS), *, limit: int | None = None) -> list[Case]:
+def load_cases(names: str | Iterable[str] = tuple(SETS), *, limit: int | None = None) -> list[Case]:
     """Load sets by name; a name that ends in ``.jsonl`` is a file of your own."""
     if limit is not None and limit < 1:
         raise ValueError("The limit is less than 1.")
     cases: list[Case] = []
     seen: set[str] = set()
-    for name in names:
+    for name in [names] if isinstance(names, str) else names:
         if name.endswith(".jsonl"):
             found = _own(Path(name))
         elif name in SETS:

@@ -3,7 +3,8 @@ import json
 import pytest
 
 from prompt_injection_detection_tester import Cutoff, Group, Report, Unanswered
-from prompt_injection_detection_tester.core.show import as_json, as_text, percent
+from prompt_injection_detection_tester.core.scores import percent
+from prompt_injection_detection_tester.core.show import as_json, as_text
 
 REPORT = Report(
     threshold=0.5,

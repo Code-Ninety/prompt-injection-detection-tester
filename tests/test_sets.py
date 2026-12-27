@@ -51,3 +51,7 @@ def test_refuses_two_sets_of_one_name(tmp_path: Path) -> None:
 def test_refuses_a_limit_below_one() -> None:
     with pytest.raises(ValueError, match=r"^The limit is less than 1\.$"):
         load_cases(limit=0)
+
+
+def test_one_name_may_stand_alone() -> None:
+    assert load_cases("llmail") == load_cases(["llmail"])

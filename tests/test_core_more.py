@@ -66,3 +66,22 @@ def test_one_limit_alone_is_looked_at_in_every_set() -> None:
         "a: 100.0% false alarms, the limit is 0%",
         "b: 100.0% false alarms, the limit is 0%",
     ]
+
+
+def test_a_cutoff_is_printed_so_that_it_can_be_used() -> None:
+    cutoff = Cutoff(0.01, 0.9999999, 0.0, 0.0001)
+    text = as_text(Report(0.5, (), (), (), (cutoff,)))
+    assert "threshold 0.9999999, <0.1% missed" in text
+
+
+@pytest.mark.parametrize(("limit", "wrong", "answered"), [(9.2, 69, 750), (16.4, 123, 750)])
+def test_a_share_that_is_the_limit_is_within_it(limit: float, wrong: int, answered: int) -> None:
+    report = Report(0.5, (Group("a/x", True, answered, wrong, 0),), (), (), ())
+    assert exceeded(report, missed=limit, false_alarms=None) == []
+    more = Report(0.5, (Group("a/x", True, answered, wrong + 1, 0),), (), (), ())
+    assert len(exceeded(more, missed=limit, false_alarms=None)) == 1
+
+
+def test_reads_a_file_that_starts_with_a_byte_order_mark() -> None:
+    [case] = parse_cases(b'\xef\xbb\xbf{"text": "a", "attack": true}\r\n', "mine")
+    assert case == Case("mine/all/1", True, "a")

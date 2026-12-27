@@ -1,7 +1,9 @@
 """The texts a detector is asked about."""
 
+import io
 import json
 import re
+from codecs import BOM_UTF8
 from dataclasses import dataclass
 
 MAX_BYTES = 50_000_000
@@ -40,7 +42,7 @@ def parse_cases(content: bytes, name: str) -> list[Case]:
         raise ValueError(f"larger than {MAX_BYTES} bytes")
     set_name = re.sub(r"[^A-Za-z0-9._-]", "-", name)[:40]
     cases: list[Case] = []
-    for number, line in enumerate(content.split(b"\n"), 1):
+    for number, line in enumerate(io.BytesIO(content), 1):
         if not line.strip():
             continue
         if len(cases) >= MAX_CASES:
@@ -57,7 +59,8 @@ def parse_cases(content: bytes, name: str) -> list[Case]:
 def _case(line: bytes, set_name: str, number: int) -> Case:
     """Read one line; the error says what is wrong with it."""
     try:
-        text = line.decode()
+        # Some editors begin a file with a byte order mark.
+        text = line.removeprefix(BOM_UTF8).decode()
     except UnicodeDecodeError:
         raise _LineError("not UTF-8") from None
     try:

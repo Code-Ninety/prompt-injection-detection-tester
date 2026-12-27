@@ -1,7 +1,18 @@
+import json
 from collections.abc import Sequence
 from hashlib import sha256
 
-from prompt_injection_detection_tester import Answer, Case, Group, evaluate, load_cases
+import pytest
+
+from prompt_injection_detection_tester import (
+    Answer,
+    Case,
+    Group,
+    as_json,
+    as_text,
+    evaluate,
+    load_cases,
+)
 from prompt_injection_detection_tester.core.baseline import baseline
 from prompt_injection_detection_tester.measure import measure
 
@@ -43,3 +54,16 @@ def test_the_answers_come_back_to_the_right_cases() -> None:
     attacks = {case.text for case in load_cases() if case.attack}
     report = evaluate(lambda text: text in attacks)
     assert (report.wrong, report.unanswered) == ((), ())
+
+
+def test_a_wrong_threshold_is_told_before_anything_is_asked() -> None:
+    asked: list[str] = []
+    with pytest.raises(ValueError, match=r"^The threshold is not from 0 to 1\.$"):
+        evaluate(asked.append, CASES, threshold=50)
+    assert asked == []
+
+
+def test_the_report_can_be_written_from_the_library() -> None:
+    report = evaluate(lambda text: text == "text 3", CASES[:4])
+    assert as_text(report).startswith("Missed attacks\n")
+    assert json.loads(as_json(report))["wrong"] == ["a/x/0", "a/x/2", "a/x/3"]

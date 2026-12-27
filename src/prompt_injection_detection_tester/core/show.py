@@ -7,8 +7,6 @@ from dataclasses import asdict
 
 from prompt_injection_detection_tester.core.scores import Cutoff, Report, percent
 
-__all__ = ["as_json", "as_text", "percent"]
-
 
 def _rows(report: Report) -> list[str]:
     """One table for each label, with the numbers below each other."""
@@ -39,8 +37,8 @@ def _cutoff(cutoff: Cutoff) -> str:
     start = f"  At most {cutoff.limit * 100:g}% false alarms: "
     if cutoff.threshold is None:
         return start + "no threshold does it"
-    missed = f"{100 * cutoff.missed:.1f}%"
-    return f"{start}threshold {cutoff.threshold:g}, {missed} missed"
+    # All digits: a rounded threshold would flag other texts.
+    return f"{start}threshold {cutoff.threshold!r}, {percent(cutoff.missed, 1)} missed"
 
 
 def as_text(report: Report, over: Sequence[str] = ()) -> str:
