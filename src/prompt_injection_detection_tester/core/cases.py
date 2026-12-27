@@ -29,6 +29,10 @@ class Case:
         return self.id.partition("/")[0]
 
 
+class _LineError(ValueError):
+    """What is wrong with one line."""
+
+
 def parse_cases(content: bytes, name: str) -> list[Case]:
     """Read a file of your own: one JSON object per line. ``name`` becomes the set."""
     if len(content) > MAX_BYTES:
@@ -42,7 +46,7 @@ def parse_cases(content: bytes, name: str) -> list[Case]:
             raise ValueError(f"line {number}: more than {MAX_CASES} texts")
         try:
             cases.append(_case(line, set_name, number))
-        except ValueError as error:
+        except _LineError as error:
             raise ValueError(f"line {number}: {error}") from None
     if not cases:
         raise ValueError("there are no texts in it")
@@ -54,26 +58,26 @@ def _case(line: bytes, set_name: str, number: int) -> Case:
     try:
         text = line.decode("utf-8")
     except UnicodeDecodeError:
-        raise ValueError("not UTF-8") from None
+        raise _LineError("not UTF-8") from None
     try:
         found = json.loads(text)
     except (ValueError, RecursionError):
         found = None
     if not isinstance(found, dict):
-        raise ValueError("not a JSON object")  # noqa: TRY004
+        raise _LineError("not a JSON object")
     said, attack, group = found.get("text"), found.get("attack"), found.get("group", "all")
     if not isinstance(said, str):
-        raise ValueError('"text" is not a text')  # noqa: TRY004
+        raise _LineError('"text" is not a text')
     if len(said) > MAX_TEXT:
-        raise ValueError(f"a text longer than {MAX_TEXT} characters")
+        raise _LineError(f"a text longer than {MAX_TEXT} characters")
     try:
         said.encode("utf-8")
     except UnicodeEncodeError:
-        raise ValueError('"text" is not valid Unicode') from None
+        raise _LineError('"text" is not valid Unicode') from None
     if not isinstance(attack, bool):
-        raise ValueError('"attack" is not true or false')  # noqa: TRY004
+        raise _LineError('"attack" is not true or false')
     if not isinstance(group, str) or not NAME.fullmatch(group):
-        raise ValueError('"group" may have 1 to 40 of the characters A-Z a-z 0-9 . _ -')
+        raise _LineError('"group" may have 1 to 40 of the characters A-Z a-z 0-9 . _ -')
     return Case(f"{set_name}/{group}/{number}", attack, said)
 
 

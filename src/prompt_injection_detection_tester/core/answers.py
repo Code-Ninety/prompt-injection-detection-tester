@@ -1,5 +1,6 @@
 """What a detector may answer."""
 
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import TypeAlias
 
@@ -27,10 +28,15 @@ def read_answer(value: object) -> Answer:
         return value
     item = getattr(value, "item", None)
     if callable(item):
-        try:
-            value = item()
-        except Exception:  # noqa: BLE001 - whatever a detector's object raises is no answer
-            return UNUSABLE
+        # Whatever a detector's object raises is no answer.
+        with suppress(Exception):
+            return _plain(item())
+        return UNUSABLE
+    return _plain(value)
+
+
+def _plain(value: object) -> Answer:
+    """Turn a value of Python itself into an answer."""
     # bool is a number too, so it is asked for first.
     if isinstance(value, bool):
         return value
