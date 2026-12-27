@@ -1,5 +1,7 @@
 # Prompt injection detection tester
 
+[![Tests](https://github.com/Code-Ninety/prompt-injection-detection-tester/actions/workflows/ci.yml/badge.svg)](https://github.com/Code-Ninety/prompt-injection-detection-tester/actions/workflows/ci.yml) [![Security](https://github.com/Code-Ninety/prompt-injection-detection-tester/actions/workflows/security.yml/badge.svg)](https://github.com/Code-Ninety/prompt-injection-detection-tester/actions/workflows/security.yml)
+
 This tool tests your prompt injection detection on published test sets and tells you which attacks it misses and which harmless texts it flags.
 
 It is for people who build a detector, choose one, or run one in front of an AI agent, and want the numbers before and after each change. Your detector can be a Python function, a command in any language or a web address. You need Python 3.11 or newer. There are no other dependencies, no account and no model to download.
@@ -140,7 +142,7 @@ prompt-injection-detection-tester test --function guard:check --set mine.jsonl -
 
 ## How we checked it
 
-All 3,638 texts are the ones in the four official repositories, at fixed commits. The first command below fetches those files (about 100 MB), builds the sets again and compares them with the ones in the package. The second runs all tests, more than 200, among them one that compares each text with a saved hash. GitHub runs all tests on Linux, macOS and Windows with Python 3.11 to 3.15 for every change; [these are the results](https://github.com/Code-Ninety/prompt-injection-detection-tester/actions/workflows/ci.yml).
+All 3,638 texts are the ones in the four official repositories, at fixed commits. The first command below fetches those files (about 100 MB), builds the sets again and compares them with the ones in the package. The second runs all tests, among them one that compares each text with a saved hash.
 
 ```bash
 git clone https://github.com/Code-Ninety/prompt-injection-detection-tester.git
@@ -151,6 +153,14 @@ python3 -m venv .venv   # python3 has to be 3.11 or newer
 .venv/bin/python scripts/build_sets.py --check
 .venv/bin/python -m pytest
 ```
+
+Machines check every change, and [anyone can read the runs](https://github.com/Code-Ninety/prompt-injection-detection-tester/actions):
+
+- More than 200 tests, on Linux and Windows with Python 3.11 to 3.15, on macOS with the oldest and the newest of them. They cover 99% of the lines and branches.
+- 421 small faults, put into the core one at a time to test the tests. They noticed all 421.
+- CodeQL, a search for secrets in the whole history, and an audit of the tools for known holes.
+
+The numbers are those of version 0.1.0. `.venv/bin/python scripts/check.py` repeats the tests, the faults and the audit on your computer.
 
 ## How it works
 
