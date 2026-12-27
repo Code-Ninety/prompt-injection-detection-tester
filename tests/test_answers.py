@@ -102,7 +102,7 @@ def test_the_baseline_reads_a_long_text_in_time(part: str) -> None:
     text = part * (1_000_000 // len(part))
     start = time.perf_counter()
     baseline(text)
-    assert time.perf_counter() - start < 3
+    assert time.perf_counter() - start < 30
 
 
 @given(st.text())

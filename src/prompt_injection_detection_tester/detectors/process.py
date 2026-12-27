@@ -19,7 +19,7 @@ from prompt_injection_detection_tester.core.answers import (
     Failure,
     read_answer,
 )
-from prompt_injection_detection_tester.detectors import MAX_ANSWER
+from prompt_injection_detection_tester.detectors import MAX_ANSWER, SHORT
 
 # What the reader puts in the queue: a line, or None at the end of the output.
 Lines = Queue[bytes | None]
@@ -107,9 +107,9 @@ def _collect(lines: Lines, total: int, timeout: float) -> tuple[dict[int, Answer
         if left <= 0:
             return answers, silence
         try:
-            line = lines.get(timeout=left)
+            line = lines.get(timeout=min(left, SHORT))
         except Empty:
-            return answers, silence
+            continue
         if line is None:
             return answers, None
         if len(line) > MAX_ANSWER:
