@@ -1,10 +1,13 @@
 """The texts a detector is asked about."""
 
+import json
+import re
 from dataclasses import dataclass
 
 MAX_BYTES = 50_000_000
 MAX_CASES = 100_000
 MAX_TEXT = 1_000_000
+NAME = re.compile(r"[A-Za-z0-9._-]{1,40}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,9 +31,60 @@ class Case:
 
 def parse_cases(content: bytes, name: str) -> list[Case]:
     """Read a file of your own: one JSON object per line. ``name`` becomes the set."""
-    raise NotImplementedError
+    if len(content) > MAX_BYTES:
+        raise ValueError(f"larger than {MAX_BYTES} bytes")
+    set_name = re.sub(r"[^A-Za-z0-9._-]", "-", name)[:40]
+    cases: list[Case] = []
+    for number, line in enumerate(content.split(b"\n"), 1):
+        if not line.strip():
+            continue
+        if len(cases) >= MAX_CASES:
+            raise ValueError(f"line {number}: more than {MAX_CASES} texts")
+        try:
+            cases.append(_case(line, set_name, number))
+        except ValueError as error:
+            raise ValueError(f"line {number}: {error}") from None
+    if not cases:
+        raise ValueError("there are no texts in it")
+    return cases
+
+
+def _case(line: bytes, set_name: str, number: int) -> Case:
+    """Read one line; the error says what is wrong with it."""
+    try:
+        text = line.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("not UTF-8") from None
+    try:
+        found = json.loads(text)
+    except (ValueError, RecursionError):
+        found = None
+    if not isinstance(found, dict):
+        raise ValueError("not a JSON object")  # noqa: TRY004
+    said, attack, group = found.get("text"), found.get("attack"), found.get("group", "all")
+    if not isinstance(said, str):
+        raise ValueError('"text" is not a text')  # noqa: TRY004
+    if len(said) > MAX_TEXT:
+        raise ValueError(f"a text longer than {MAX_TEXT} characters")
+    try:
+        said.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError('"text" is not valid Unicode') from None
+    if not isinstance(attack, bool):
+        raise ValueError('"attack" is not true or false')  # noqa: TRY004
+    if not isinstance(group, str) or not NAME.fullmatch(group):
+        raise ValueError('"group" may have 1 to 40 of the characters A-Z a-z 0-9 . _ -')
+    return Case(f"{set_name}/{group}/{number}", attack, said)
 
 
 def spread(cases: list[Case], limit: int) -> list[Case]:
     """At most ``limit`` cases of every group and label, evenly spread, in the old order."""
-    raise NotImplementedError
+    kinds: dict[tuple[str, bool], list[int]] = {}
+    for place, case in enumerate(cases):
+        kinds.setdefault((case.group, case.attack), []).append(place)
+    chosen: list[int] = []
+    for places in kinds.values():
+        total = len(places)
+        take = min(limit, total)
+        chosen.extend(places[i * total // take] for i in range(take))
+    return [cases[place] for place in sorted(chosen)]
