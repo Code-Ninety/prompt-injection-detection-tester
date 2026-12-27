@@ -164,6 +164,7 @@ def test_stops_after_too_many_failures_in_a_row(played: Played) -> None:
         ("file:///etc/passwd", "The address does not start with http:// or https://"),
         ("localhost:80", "The address does not start with http:// or https://"),
         ("http://", "The address names no computer"),
+        ("http://[::1/", "The address names no computer"),
         ("http://user:secret@localhost/", "Leave the user name out of the address"),
         ("http://localhost:99999/", "The address has a port that does not exist"),
         ("http://localhost/a b", "The address holds a blank or a control character"),

@@ -129,9 +129,17 @@ def _parser() -> ArgumentParser:
     )
     test.add_argument("--json", action="store_true", help="write the report as JSON")
     percentage = _number(0, 100)
-    test.add_argument("--max-missed", type=percentage, metavar="P", help="percent, else exit 1")
     test.add_argument(
-        "--max-false-alarms", type=percentage, metavar="P", help="percent, else exit 1"
+        "--max-missed",
+        type=percentage,
+        metavar="P",
+        help="exit code 1 if a set has more than P percent of its attacks missed",
+    )
+    test.add_argument(
+        "--max-false-alarms",
+        type=percentage,
+        metavar="P",
+        help="exit code 1 if a set has more than P percent of its harmless texts flagged",
     )
     actions.add_parser("sets", help="list the test sets", allow_abbrev=False)
     text = actions.add_parser("text", help="print one case as JSON", allow_abbrev=False)
