@@ -23,4 +23,17 @@ class DetectorError(ValueError):
 
 def read_answer(value: object) -> Answer:
     """Turn what a detector gave into an answer."""
-    raise NotImplementedError
+    if isinstance(value, Failure):
+        return value
+    item = getattr(value, "item", None)
+    if callable(item):
+        try:
+            value = item()
+        except Exception:  # noqa: BLE001 - whatever a detector's object raises is no answer
+            return UNUSABLE
+    # bool is a number too, so it is asked for first.
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int | float) and 0 <= value <= 1:
+        return float(value)
+    return UNUSABLE
